@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Draw Your Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Press+Start+2P&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+
+    :root {
+      --ui-bg: #0d0d1a;
+      --ui-accent: #00f5ff;
+      --ui-text: #e0e0ff;
+      --ui-border: #1a1a2e;
+      --font-main: 'Rajdhani', sans-serif;
+    }
+
+    body.style-notebook {
+      --ui-bg: #faf7f0;
+      --ui-accent: #2c2c2c;
+      --ui-text: #1a1a1a;
+      --ui-border: #c8b89a;
+      --font-main: 'Caveat', cursive;
+    }
+
+    body.style-retro {
+      --ui-bg: #000000;
+      --ui-accent: #00ff41;
+      --ui-text: #00ff41;
+      --ui-border: #333;
+      --font-main: 'Press Start 2P', cursive;
+    }
+
+    body {
+      font-family: var(--font-main);
+      background: var(--ui-bg);
+      color: var(--ui-text);
+      display: flex;
+    }
+
+    #toolbar {
+      width: 64px;
+      min-width: 64px;
+      height: 100vh;
+      background: var(--ui-bg);
+      border-right: 2px solid var(--ui-border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 4px;
+      gap: 4px;
+      z-index: 10;
+    }
+
+    .tool-btn {
+      width: 52px;
+      padding: 6px 2px;
+      border: none;
+      background: transparent;
+      color: var(--ui-text);
+      cursor: pointer;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: background 0.15s;
+      font-family: var(--font-main);
+    }
+
+    .tool-btn:hover { background: rgba(128,128,128,0.15); }
+    .tool-btn.active {
+      background: rgba(128,128,128,0.2);
+      color: var(--ui-accent);
+    }
+    .tool-btn.active svg { stroke: var(--ui-accent); fill: var(--ui-accent); }
+
+    .tool-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke: var(--ui-text);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .tool-label {
+      font-size: 8px;
+      line-height: 1.1;
+      text-align: center;
+      opacity: 0.85;
+      max-width: 52px;
+      word-break: break-word;
+    }
+
+    body.style-retro .tool-label { font-size: 5px; }
+    body.style-notebook .tool-label { font-size: 9px; }
+
+    .tool-spacer { flex: 1; min-height: 8px; }
+
+    #canvas-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    #gameCanvas.play-mode { cursor: default; }
+
+    #flash {
+      position: absolute;
+      inset: 0;
+      background: red;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.1s;
+      z-index: 5;
+    }
+
+    #flash.show { opacity: 0.6; }
+
+    #overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.55);
+      z-index: 20;
+    }
+
+    #overlay.visible { display: flex; }
+
+    .overlay-box {
+      padding: 32px 40px;
+      border-radius: 12px;
+      text-align: center;
+      border: 3px solid var(--ui-accent);
+      background: var(--ui-bg);
+      color: var(--ui-text);
+      font-family: var(--font-main);
+      max-width: 90%;
+    }
+
+    body.style-retro .overlay-box { border-radius: 0; padding: 24px; }
+    body.style-notebook .overlay-box {
+      border-radius: 4px;
+      box-shadow: 4px 4px 0 var(--ui-border);
+    }
+
+    .overlay-box h2 {
+      font-size: 1.8rem;
+      margin-bottom: 20px;
+      color: var(--ui-accent);
+    }
+
+    body.style-retro .overlay-box h2 { font-size: 0.9rem; line-height: 1.6; }
+    body.style-notebook .overlay-box h2 { font-size: 2.2rem; }
+
+    .overlay-btn {
+      padding: 12px 28px;
+      font-family: var(--font-main);
+      font-size: 1rem;
+      background: var(--ui-accent);
+      color: var(--ui-bg);
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    body.style-retro .overlay-btn {
+      border-radius: 0;
+      font-size: 0.55rem;
+      padding: 14px 20px;
+      text-transform: uppercase;
+    }
+
+    body.style-notebook .overlay-btn {
+      border-radius: 2px;
+      color: #faf7f0;
+    }
+
+    .overlay-btn:hover { filter: brightness(1.1); }
+
+    #mobile-controls {
+      display: none;
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      gap: 10px;
+      z-index: 15;
+    }
+
+    #mobile-controls.visible {
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .mob-btn {
+      width: 56px;
+      height: 56px;
+      border: 2px solid var(--ui-accent);
+      background: var(--ui-bg);
+      color: var(--ui-accent);
+      font-size: 1.4rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: var(--font-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.9;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body.style-retro .mob-btn { border-radius: 0; font-size: 0.7rem; width: 48px; height: 48px; }
+
+    .mob-btn.edit-btn {
+      width: 44px;
+      height: 44px;
+      font-size: 0.65rem;
+      margin-left: 8px;
+    }
+
+    body.style-retro .mob-btn.edit-btn { font-size: 0.45rem; }
+
+    .mob-btn:active { background: var(--ui-accent); color: var(--ui-bg); }
+  </style>
+</head>
+<body class="style-anime">
+  <nav id="toolbar" aria-label="Tools">
+    <button class="tool-btn active" data-tool="platform" title="Draw Platform">
+      <svg viewBox="0 0 24 24"><path d="M4 20 L17 7 L20 4 L15 2 L12 5 L3 14 Z"/></svg>
+      <span class="tool-label">Platform</span>
+    </button>
+    <button class="tool-btn" data-tool="danger" title="Draw Danger">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="6"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/><path d="M9 13 Q12 16 15 13"/><line x1="10" y1="16" x2="8" y2="21"/><line x1="14" y1="16" x2="16" y2="21"/></svg>
+      <span class="tool-label">Danger</span>
+    </button>
+    <button class="tool-btn" data-tool="bounce" title="Draw Bounce">
+      <svg viewBox="0 0 24 24"><polyline points="6,16 12,6 18,16"/><line x1="6" y1="20" x2="18" y2="20"/></svg>
+      <span class="tool-label">Bounce</span>
+    </button>
+    <button class="tool-btn" data-tool="eraser" title="Eraser">
+      <svg viewBox="0 0 24 24"><path d="M4 16 L14 6 L20 12 L10 22 H4 Z"/></svg>
+      <span class="tool-label">Eraser</span>
+    </button>
+    <button class="tool-btn" id="btn-undo" title="Undo">
+      <svg viewBox="0 0 24 24"><path d="M8 8 H4 L10 2 L16 8 H12 C16 8 18 12 18 16 C18 18 16 20 14 20"/></svg>
+      <span class="tool-label">Undo</span>
+    </button>
+    <button class="tool-btn" id="btn-clear" title="Clear All">
+      <svg viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M7 6 L8 20 H16 L17 6"/></svg>
+      <span class="tool-label">Clear</span>
+    </button>
+    <div class="tool-spacer"></div>
+    <button class="tool-btn" id="btn-style" title="Switch Style">
+      <svg viewBox="0 0 24 24"><circle cx="8" cy="10" r="4" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="3" fill="currentColor" stroke="none"/><circle cx="14" cy="16" r="3" fill="currentColor" stroke="none"/></svg>
+      <span class="tool-label" id="style-label">Anime</span>
+    </button>
+    <button class="tool-btn" id="btn-play" title="Play / Edit">
+      <svg id="icon-play" viewBox="0 0 24 24"><polygon points="8,5 20,12 8,19" fill="currentColor" stroke="none"/></svg>
+      <svg id="icon-edit" viewBox="0 0 24 24" style="display:none"><path d="M3 20 L14 9 L17 12 L6 23 Z M14 9 L17 6 L20 9 L17 12"/></svg>
+      <span class="tool-label" id="play-label">Play</span>
+    </button>
+  </nav>
+
+  <div id="canvas-wrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="flash"></div>
+    <div id="overlay">
+      <div class="overlay-box">
+        <h2 id="overlay-title">Level Complete!</h2>
+        <button class="overlay-btn" id="overlay-btn">Play Again</button>
+      </div>
+    </div>
+    <div id="mobile-controls">
+      <button class="mob-btn" data-key="left">←</button>
+      <button class="mob-btn" data-key="right">→</button>
+      <button class="mob-btn" data-key="up">↑</button>
+      <button class="mob-btn edit-btn" id="mob-edit">Edit</button>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  const STYLES = {
+    anime: {
+      name: 'Anime',
+      bodyClass: 'style-anime',
+      canvasBg: '#0d0d1a',
+      gridColor: '#1a1a2e',
+      gridType: 'anime',
+      platform: '#00f5ff',
+      danger: '#ff2d7a',
+      bounce: '#39ff14',
+      platformGlow: true,
+      lineCap: 'round',
+      lineJoin: 'round',
+      platformWidth: 3
+    },
+    notebook: {
+      name: 'Notebook',
+      bodyClass: 'style-notebook',
+      canvasBg: '#f5f0e8',
+      gridColor: '#ddd8c4',
+      gridType: 'notebook',
+      platform: '#2c2c2c',
+      danger: '#c0392b',
+      bounce: '#27ae60',
+      platformGlow: false,
+      lineCap: 'round',
+      lineJoin: 'round',
+      platformWidth: 3
+    },
+    retro: {
+      name: 'Retro',
+      bodyClass: 'style-retro',
+      canvasBg: '#000000',
+      gridColor: '#111111',
+      gridType: 'retro',
+      platform: '#00ff41',
+      danger: '#ff4500',
+      bounce: '#ffff00',
+      platformGlow: false,
+      lineCap: 'square',
+      lineJoin: 'miter',
+      platformWidth: 3
+    }
+  };
+
+  const STYLE_ORDER = ['anime', 'notebook', 'retro'];
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const flashEl = document.getElementById('flash');
+  const overlay = document.getElementById('overlay');
+  const overlayTitle = document.getElementById('overlay-title');
+  const overlayBtn = document.getElementById('overlay-btn');
+  const mobileControls = document.getElementById('mobile-controls');
+  const styleLabel = document.getElementById('style-label');
+  const playLabel = document.getElementById('play-label');
+  const iconPlay = document.getElementById('icon-play');
+  const iconEdit = document.getElementById('icon-edit');
+
+  let currentStyleKey = 'anime';
+  let currentTool = 'platform';
+  let mode = 'edit';
+  let strokes = [];
+  let currentStroke = null;
+  let isDrawing = false;
+  let eraserRadius = 18;
+
+  let engine = null;
+  let world = null;
+  let character = null;
+  let goalPos = null;
+  let physicsBodies = [];
+  let onGround = false;
+  let keys = { left: false, right: false, up: false };
+  let animId = null;
+  let died = false;
+  let won = false;
+
+  const { Engine, World, Bodies, Body, Events, Query } = Matter;
+
+  function getStyle() {
+    return STYLES[currentStyleKey];
+  }
+
+  function strokeColor(type) {
+    const s = getStyle();
+    if (type === 'platform') return s.platform;
+    if (type === 'danger') return s.danger;
+    if (type === 'bounce') return s.bounce;
+    return s.platform;
+  }
+
+  function resizeCanvas() {
+    const wrap = document.getElementById('canvas-wrap');
+    const dpr = window.devicePixelRatio || 1;
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (mode === 'edit') redraw();
+    else if (mode === 'play') updateGoalPosition();
+  }
+
+  function updateGoalPosition() {
+    const wrap = document.getElementById('canvas-wrap');
+    goalPos = { x: wrap.clientWidth - 80, y: 80 };
+  }
+
+  function drawBackground() {
+    const s = getStyle();
+    const w = canvas.width / (window.devicePixelRatio || 1);
+    const h = canvas.height / (window.devicePixelRatio || 1);
+    ctx.fillStyle = s.canvasBg;
+    ctx.fillRect(0, 0, w, h);
+
+    if (s.gridType === 'anime') {
+      ctx.strokeStyle = s.gridColor;
+      ctx.lineWidth = 1;
+      const step = 40;
+      for (let x = 0; x < w; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 0; y < h; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+    } else if (s.gridType === 'notebook') {
+      ctx.strokeStyle = s.gridColor;
+      ctx.lineWidth = 1;
+      for (let y = 30; y < h; y += 30) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+    } else if (s.gridType === 'retro') {
+      ctx.fillStyle = s.gridColor;
+      const step = 16;
+      for (let x = 0; x < w; x += step) {
+        for (let y = 0; y < h; y += step) {
+          if ((x / step + y / step) % 2 === 0) {
+            ctx.fillRect(x, y, step, step);
+          }
+        }
+      }
+    }
+  }
+
+  function drawStroke(stroke, preview) {
+    const s = getStyle();
+    const color = strokeColor(stroke.type);
+    const pts = stroke.points;
+    if (pts.length < 2) {
+      if (pts.length === 1) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(pts[0].x, pts[0].y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return;
+    }
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = stroke.lineWidth || 3;
+    ctx.lineCap = s.lineCap;
+    ctx.lineJoin = s.lineJoin;
+
+    if (s.platformGlow && stroke.type === 'platform') {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function redraw() {
+    drawBackground();
+    for (const st of strokes) drawStroke(st);
+    if (currentStroke) drawStroke(currentStroke, true);
+    if (mode === 'play') {
+      drawGoal();
+      if (character) drawCharacter(character.position.x, character.position.y);
+    }
+  }
+
+  function drawGoal() {
+    if (!goalPos) return;
+    const s = getStyle();
+    const x = goalPos.x;
+    const y = goalPos.y;
+    ctx.save();
+
+    if (currentStyleKey === 'anime') {
+      ctx.fillStyle = '#ffd700';
+      ctx.shadowColor = '#ffd700';
+      ctx.shadowBlur = 12;
+      drawStar(x, y, 16, 5);
+      ctx.fill();
+    } else if (currentStyleKey === 'notebook') {
+      ctx.strokeStyle = '#e67e22';
+      ctx.fillStyle = '#f39c12';
+      ctx.lineWidth = 2;
+      drawFlag(x, y);
+    } else {
+      ctx.fillStyle = '#ffff00';
+      ctx.fillRect(x - 8, y - 20, 16, 20);
+      ctx.fillStyle = '#ff4500';
+      ctx.fillRect(x + 8, y - 20, 4, 12);
+    }
+    ctx.restore();
+  }
+
+  function drawStar(cx, cy, outerR, points) {
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const r = i % 2 === 0 ? outerR : outerR * 0.45;
+      const a = (Math.PI / points) * i - Math.PI / 2;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function drawFlag(x, y) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + 20);
+    ctx.lineTo(x, y - 20);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y - 20);
+    ctx.lineTo(x + 28, y - 10);
+    ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawCharacter(x, y) {
+    ctx.save();
+    if (currentStyleKey === 'anime') {
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#00f5ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y - 10, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(x - 6, y - 2, 12, 10);
+      ctx.strokeRect(x - 6, y - 2, 12, 10);
+      ctx.fillRect(x - 5, y + 8, 4, 6);
+      ctx.fillRect(x + 1, y + 8, 4, 6);
+    } else if (currentStyleKey === 'notebook') {
+      ctx.strokeStyle = '#1a1a1a';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(x, y - 12, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y - 5);
+      ctx.lineTo(x, y + 8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 8, y + 6);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 8, y + 6);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y + 8);
+      ctx.lineTo(x - 6, y + 18);
+      ctx.moveTo(x, y + 8);
+      ctx.lineTo(x + 6, y + 18);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#00ff41';
+      ctx.fillRect(x - 6, y - 16, 12, 8);
+      ctx.fillRect(x - 6, y - 8, 12, 16);
+    }
+    ctx.restore();
+  }
+
+  function getCanvasPoint(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top
+    };
+  }
+
+  function distPointToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+    let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const nx = x1 + t * dx;
+    const ny = y1 + t * dy;
+    return Math.hypot(px - nx, py - ny);
+  }
+
+  function eraseAt(pt) {
+    const toRemove = [];
+    for (let i = strokes.length - 1; i >= 0; i--) {
+      const st = strokes[i];
+      for (let j = 0; j < st.points.length - 1; j++) {
+        const d = distPointToSegment(
+          pt.x, pt.y,
+          st.points[j].x, st.points[j].y,
+          st.points[j + 1].x, st.points[j + 1].y
+        );
+        if (d < eraserRadius) {
+          toRemove.push(i);
+          break;
+        }
+      }
+      if (toRemove.includes(i)) continue;
+      for (const p of st.points) {
+        if (Math.hypot(pt.x - p.x, pt.y - p.y) < eraserRadius) {
+          toRemove.push(i);
+          break;
+        }
+      }
+    }
+    const unique = [...new Set(toRemove)].sort((a, b) => b - a);
+    for (const idx of unique) strokes.splice(idx, 1);
+    if (unique.length) redraw();
+  }
+
+  function startDraw(pt) {
+    if (mode !== 'edit') return;
+    if (currentTool === 'eraser') {
+      eraseAt(pt);
+      isDrawing = true;
+      return;
+    }
+    isDrawing = true;
+    currentStroke = {
+      points: [pt],
+      type: currentTool,
+      lineWidth: 3
+    };
+  }
+
+  function continueDraw(pt) {
+    if (!isDrawing || mode !== 'edit') return;
+    if (currentTool === 'eraser') {
+      eraseAt(pt);
+      return;
+    }
+    if (!currentStroke) return;
+    const last = currentStroke.points[currentStroke.points.length - 1];
+    if (Math.hypot(pt.x - last.x, pt.y - last.y) > 2) {
+      currentStroke.points.push(pt);
+      redraw();
+    }
+  }
+
+  function endDraw() {
+    if (!isDrawing) return;
+    isDrawing = false;
+    if (currentTool === 'eraser') return;
+    if (currentStroke && currentStroke.points.length >= 1) {
+      if (currentStroke.points.length === 1) {
+        currentStroke.points.push({
+          x: currentStroke.points[0].x + 1,
+          y: currentStroke.points[0].y
+        });
+      }
+      strokes.push(currentStroke);
+    }
+    currentStroke = null;
+    redraw();
+  }
+
+  function createSegmentBodies(stroke) {
+    const bodies = [];
+    const pts = stroke.points;
+    const thickness = 6;
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const x1 = pts[i].x, y1 = pts[i].y;
+      const x2 = pts[i + 1].x, y2 = pts[i + 1].y;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2;
+      const angle = Math.atan2(dy, dx);
+
+      const opts = {
+        isStatic: true,
+        friction: 0.8,
+        restitution: stroke.type === 'bounce' ? 0.9 : 0.1,
+        label: stroke.type === 'danger' ? 'danger' : (stroke.type === 'bounce' ? 'bounce' : 'platform'),
+        render: { visible: false }
+      };
+
+      const body = Bodies.rectangle(cx, cy, len, thickness, {
+        ...opts,
+        angle: angle
+      });
+      bodies.push(body);
+    }
+    return bodies;
+  }
+
+  function buildPhysics() {
+    teardownPhysics();
+    engine = Engine.create({ gravity: { x: 0, y: 1 } });
+    world = engine.world;
+    physicsBodies = [];
+
+    for (const stroke of strokes) {
+      const segBodies = createSegmentBodies(stroke);
+      physicsBodies.push(...segBodies);
+      World.add(world, segBodies);
+    }
+
+    const wrap = document.getElementById('canvas-wrap');
+    const spawnX = 120;
+    const spawnY = 80;
+    character = Bodies.circle(spawnX, spawnY, 12, {
+      label: 'character',
+      friction: 0.05,
+      frictionAir: 0.02,
+      restitution: 0,
+      density: 0.004,
+      render: { visible: false }
+    });
+    World.add(world, character);
+
+    goalPos = { x: wrap.clientWidth - 80, y: 80 };
+
+    Events.on(engine, 'collisionStart', onCollisionStart);
+    Events.on(engine, 'collisionActive', onCollisionActive);
+
+    gameLoop();
+  }
+
+  function teardownPhysics() {
+    if (animId) {
+      cancelAnimationFrame(animId);
+      animId = null;
+    }
+    if (engine) {
+      Events.off(engine, 'collisionStart', onCollisionStart);
+      Events.off(engine, 'collisionActive', onCollisionActive);
+      Engine.clear(engine);
+      engine = null;
+      world = null;
+    }
+    character = null;
+    physicsBodies = [];
+    onGround = false;
+    died = false;
+    won = false;
+  }
+
+  function onCollisionStart(ev) {
+    for (const pair of ev.pairs) {
+      checkDanger(pair);
+    }
+  }
+
+  function onCollisionActive(ev) {
+    for (const pair of ev.pairs) {
+      checkGround(pair);
+      if (!died) checkDanger(pair);
+    }
+  }
+
+  function updateGroundRaycast() {
+    if (!character || !physicsBodies.length) {
+      onGround = false;
+      return;
+    }
+    const pos = character.position;
+    const hits = Query.ray(
+      physicsBodies,
+      pos,
+      { x: pos.x, y: pos.y + 14 },
+      14
+    );
+    onGround = hits.length > 0;
+  }
+
+  function involvesCharacter(pair) {
+    return pair.bodyA === character || pair.bodyB === character;
+  }
+
+  function otherBody(pair) {
+    return pair.bodyA === character ? pair.bodyB : pair.bodyA;
+  }
+
+  function checkDanger(pair) {
+    if (!character || died || won) return;
+    if (!involvesCharacter(pair)) return;
+    const other = otherBody(pair);
+    if (other.label === 'danger') {
+      triggerDeath();
+    }
+  }
+
+  function checkGround(pair) {
+    if (!character) return;
+    if (!involvesCharacter(pair)) return;
+    const other = otherBody(pair);
+    if (!other.isStatic) return;
+    const char = character;
+    const normal = pair.collision.normal;
+    const rel = pair.bodyA === character ? normal : { x: -normal.x, y: -normal.y };
+    if (rel.y < -0.3 && char.velocity.y >= -0.5) {
+      onGround = true;
+    }
+    const below = char.position.y < other.position.y;
+    const vy = char.velocity.y;
+    if (below && vy >= 0 && Math.abs(char.position.x - other.position.x) < 80) {
+      onGround = true;
+    }
+  }
+
+  function checkWin() {
+    if (!character || !goalPos || won || died) return;
+    const dx = character.position.x - goalPos.x;
+    const dy = character.position.y - goalPos.y;
+    if (Math.hypot(dx, dy) < 36) {
+      triggerWin();
+    }
+  }
+
+  function applyControls() {
+    if (!character || died || won) return;
+    const force = 0.008;
+    const maxSpeed = 8;
+
+    if (keys.left) {
+      if (character.velocity.x > -maxSpeed) {
+        Body.applyForce(character, character.position, { x: -force, y: 0 });
+      }
+    }
+    if (keys.right) {
+      if (character.velocity.x < maxSpeed) {
+        Body.applyForce(character, character.position, { x: force, y: 0 });
+      }
+    }
+    if (keys.up && onGround) {
+      Body.setVelocity(character, {
+        x: character.velocity.x * 0.8,
+        y: -11
+      });
+      onGround = false;
+      keys.up = false;
+    }
+  }
+
+  function gameLoop() {
+    if (mode !== 'play' || !engine) return;
+    updateGroundRaycast();
+    applyControls();
+    Engine.update(engine, 1000 / 60);
+    checkWin();
+    redraw();
+    animId = requestAnimationFrame(gameLoop);
+  }
+
+  function triggerDeath() {
+    if (died || won) return;
+    died = true;
+    flashEl.classList.add('show');
+    setTimeout(() => flashEl.classList.remove('show'), 400);
+    overlayTitle.textContent = 'You died!';
+    overlayBtn.textContent = 'Retry';
+    overlay.classList.add('visible');
+  }
+
+  function triggerWin() {
+    if (won || died) return;
+    won = true;
+    overlayTitle.textContent = 'Level Complete!';
+    overlayBtn.textContent = 'Play Again';
+    overlay.classList.add('visible');
+  }
+
+  function setMode(newMode) {
+    mode = newMode;
+    overlay.classList.remove('visible');
+    died = false;
+    won = false;
+
+    if (mode === 'play') {
+      canvas.classList.add('play-mode');
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.style.pointerEvents = 'none');
+      document.getElementById('btn-undo').style.pointerEvents = 'none';
+      document.getElementById('btn-clear').style.pointerEvents = 'none';
+      playLabel.textContent = 'Edit';
+      iconPlay.style.display = 'none';
+      iconEdit.style.display = 'block';
+      document.getElementById('btn-play').classList.add('active');
+      mobileControls.classList.add('visible');
+      buildPhysics();
+    } else {
+      canvas.classList.remove('play-mode');
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.style.pointerEvents = '');
+      document.getElementById('btn-undo').style.pointerEvents = '';
+      document.getElementById('btn-clear').style.pointerEvents = '';
+      playLabel.textContent = 'Play';
+      iconPlay.style.display = 'block';
+      iconEdit.style.display = 'none';
+      document.getElementById('btn-play').classList.remove('active');
+      mobileControls.classList.remove('visible');
+      teardownPhysics();
+      redraw();
+    }
+  }
+
+  function cycleStyle() {
+    const idx = STYLE_ORDER.indexOf(currentStyleKey);
+    currentStyleKey = STYLE_ORDER[(idx + 1) % STYLE_ORDER.length];
+    const s = getStyle();
+    document.body.className = s.bodyClass;
+    styleLabel.textContent = s.name;
+    redraw();
+  }
+
+  function initExampleStrokes() {
+    const wrap = document.getElementById('canvas-wrap');
+    const w = wrap.clientWidth || 800;
+    const h = wrap.clientHeight || 600;
+    const floorY = h - 60;
+    strokes = [
+      {
+        points: [
+          { x: 200, y: floorY - 120 },
+          { x: 350, y: floorY - 80 },
+          { x: 500, y: floorY - 100 }
+        ],
+        type: 'platform',
+        lineWidth: 3
+      },
+      {
+        points: [
+          { x: 40, y: floorY },
+          { x: w - 40, y: floorY }
+        ],
+        type: 'platform',
+        lineWidth: 3
+      }
+    ];
+  }
+
+  document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (mode !== 'edit') return;
+      currentTool = btn.dataset.tool;
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+
+  document.getElementById('btn-undo').addEventListener('click', () => {
+    if (mode !== 'edit') return;
+    strokes.pop();
+    redraw();
+  });
+
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    if (mode !== 'edit') return;
+    strokes = [];
+    currentStroke = null;
+    redraw();
+  });
+
+  document.getElementById('btn-style').addEventListener('click', cycleStyle);
+
+  document.getElementById('btn-play').addEventListener('click', () => {
+    if (mode === 'edit') setMode('play');
+    else setMode('edit');
+  });
+
+  document.getElementById('mob-edit').addEventListener('click', () => setMode('edit'));
+
+  overlayBtn.addEventListener('click', () => {
+    overlay.classList.remove('visible');
+    if (mode === 'play') {
+      died = false;
+      won = false;
+      buildPhysics();
+    }
+  });
+
+  canvas.addEventListener('mousedown', e => {
+    if (mode !== 'edit') return;
+    e.preventDefault();
+    startDraw(getCanvasPoint(e));
+  });
+  canvas.addEventListener('mousemove', e => {
+    if (mode !== 'edit') return;
+    continueDraw(getCanvasPoint(e));
+  });
+  canvas.addEventListener('mouseup', endDraw);
+  canvas.addEventListener('mouseleave', endDraw);
+
+  canvas.addEventListener('touchstart', e => {
+    if (mode !== 'edit') return;
+    e.preventDefault();
+    startDraw(getCanvasPoint(e));
+  }, { passive: false });
+  canvas.addEventListener('touchmove', e => {
+    if (mode !== 'edit') return;
+    e.preventDefault();
+    continueDraw(getCanvasPoint(e));
+  }, { passive: false });
+  canvas.addEventListener('touchend', e => {
+    e.preventDefault();
+    endDraw();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+      keys.up = true;
+      e.preventDefault();
+    }
+  });
+
+  document.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.up = false;
+  });
+
+  document.querySelectorAll('.mob-btn[data-key]').forEach(btn => {
+    const key = btn.dataset.key;
+    const down = () => {
+      if (key === 'left') keys.left = true;
+      if (key === 'right') keys.right = true;
+      if (key === 'up') keys.up = true;
+    };
+    const up = () => {
+      if (key === 'left') keys.left = false;
+      if (key === 'right') keys.right = false;
+      if (key === 'up') keys.up = false;
+    };
+    btn.addEventListener('mousedown', down);
+    btn.addEventListener('mouseup', up);
+    btn.addEventListener('mouseleave', up);
+    btn.addEventListener('touchstart', e => { e.preventDefault(); down(); }, { passive: false });
+    btn.addEventListener('touchend', e => { e.preventDefault(); up(); });
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    if (mode === 'play' && !died && !won) {
+      setMode('edit');
+    }
+  });
+
+  resizeCanvas();
+  initExampleStrokes();
+  redraw();
+})();
+  </script>
+</body>
+</html>
