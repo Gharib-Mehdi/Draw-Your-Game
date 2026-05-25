@@ -1,9 +1,24 @@
+<!--
+  Draw Your Game — v1.0.0
+  Tech stack: HTML5 Canvas, Matter.js, LZString, Web Audio API
+  How to run: open index.html in any modern browser
+  How to deploy: drag and drop the project folder to Vercel or Netlify
+-->
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Draw Your Game</title>
+  <meta name="description" content="Draw platforms, run, jump, and survive. Share your levels.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Draw Your Game">
+  <meta property="og:description" content="Draw platforms, run, jump, and survive. Share your levels.">
+  <meta property="og:image" content="https://placehold.co/1200x630/0d0d1a/00f5ff/png?text=Draw+Your+Game">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Draw Your Game">
+  <meta name="twitter:description" content="Draw platforms, run, jump, and survive. Share your levels.">
+  <meta name="twitter:image" content="https://placehold.co/1200x630/0d0d1a/00f5ff/png?text=Draw+Your+Game">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Press+Start+2P&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
@@ -11,7 +26,13 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.4.4/lz-string.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+    }
 
     :root {
       --ui-bg: #0d0d1a;
@@ -61,6 +82,7 @@
     }
 
     .tool-btn {
+      position: relative;
       width: 52px;
       padding: 6px 2px;
       border: none;
@@ -77,6 +99,35 @@
     }
 
     .tool-btn:hover { background: rgba(128,128,128,0.15); }
+
+    .tool-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: calc(100% + 8px);
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 6px 10px;
+      background: var(--ui-bg);
+      color: var(--ui-text);
+      border: 1px solid var(--ui-accent);
+      border-radius: 4px;
+      font-size: 11px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+      z-index: 100;
+      font-family: var(--font-main);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    }
+
+    body.style-retro .tool-btn::after { font-size: 6px; border-radius: 0; }
+    body.style-notebook .tool-btn::after { font-size: 12px; }
+
+    .tool-btn:hover::after,
+    .tool-btn:focus-visible::after {
+      opacity: 1;
+    }
     .tool-btn.active {
       background: rgba(128,128,128,0.2);
       color: var(--ui-accent);
@@ -361,40 +412,248 @@
     }
 
     #gameCanvas.tool-goal { cursor: pointer; }
+
+    #perf-warning {
+      position: absolute;
+      top: 48px;
+      right: 16px;
+      max-width: 220px;
+      padding: 8px 12px;
+      font-family: var(--font-main);
+      font-size: 0.7rem;
+      color: #ff6b6b;
+      background: rgba(0,0,0,0.75);
+      border: 1px solid #ff6b6b;
+      border-radius: 6px;
+      z-index: 12;
+      display: none;
+      pointer-events: none;
+    }
+
+    body.style-notebook #perf-warning {
+      background: rgba(250,247,240,0.95);
+      color: #c0392b;
+      border-color: #c0392b;
+      font-size: 0.85rem;
+    }
+
+    body.style-retro #perf-warning {
+      border-radius: 0;
+      font-size: 0.45rem;
+      color: #ff4500;
+      border-color: #ff4500;
+      background: #000;
+    }
+
+    #perf-warning.visible { display: block; }
+
+    #welcome {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: var(--ui-bg);
+      color: var(--ui-text);
+      font-family: var(--font-main);
+      padding: 24px;
+    }
+
+    #welcome.visible { display: flex; }
+
+    .welcome-inner {
+      max-width: 720px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .welcome-title {
+      font-size: 3rem;
+      font-weight: 700;
+      color: var(--ui-accent);
+      margin-bottom: 8px;
+      line-height: 1.1;
+    }
+
+    body.style-retro .welcome-title { font-size: 1.2rem; }
+    body.style-notebook .welcome-title { font-size: 3.5rem; }
+
+    .welcome-tagline {
+      font-size: 1.25rem;
+      opacity: 0.85;
+      margin-bottom: 32px;
+    }
+
+    body.style-retro .welcome-tagline { font-size: 0.55rem; line-height: 1.8; }
+    body.style-notebook .welcome-tagline { font-size: 1.5rem; }
+
+    .style-cards {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    .style-card {
+      width: 140px;
+      padding: 16px 12px;
+      border: 2px solid var(--ui-border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+      background: rgba(128,128,128,0.08);
+    }
+
+    body.style-retro .style-card { border-radius: 0; width: 120px; }
+    body.style-notebook .style-card {
+      border-radius: 4px;
+      box-shadow: 3px 3px 0 var(--ui-border);
+    }
+
+    .style-card:hover { transform: translateY(-2px); }
+    .style-card.selected {
+      border-color: var(--ui-accent);
+      box-shadow: 0 0 12px rgba(128,128,128,0.25);
+    }
+
+    body.style-anime .style-card.selected {
+      box-shadow: 0 0 16px rgba(0, 245, 255, 0.35);
+    }
+
+    .style-card-preview {
+      height: 56px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+
+    body.style-retro .style-card-preview { border-radius: 0; height: 48px; }
+
+    .style-card-preview.anime-p {
+      background: #0d0d1a;
+      border: 1px solid #1a1a2e;
+      box-shadow: inset 0 0 20px rgba(0,245,255,0.15);
+    }
+
+    .style-card-preview.notebook-p {
+      background: #f5f0e8;
+      background-image: repeating-linear-gradient(transparent, transparent 14px, #ddd8c4 14px, #ddd8c4 15px);
+    }
+
+    .style-card-preview.retro-p {
+      background: #000;
+      background-image:
+        linear-gradient(90deg, #111 1px, transparent 1px),
+        linear-gradient(#111 1px, transparent 1px);
+      background-size: 8px 8px;
+    }
+
+    .style-card-name {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ui-accent);
+    }
+
+    body.style-retro .style-card-name { font-size: 0.5rem; }
+
+    .welcome-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .welcome-btn {
+      padding: 14px 28px;
+      font-family: var(--font-main);
+      font-size: 1rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: var(--ui-accent);
+      color: var(--ui-bg);
+    }
+
+    body.style-retro .welcome-btn {
+      border-radius: 0;
+      font-size: 0.55rem;
+      text-transform: uppercase;
+    }
+
+    body.style-notebook .welcome-btn {
+      border-radius: 2px;
+      color: #faf7f0;
+    }
+
+    .welcome-btn.secondary {
+      background: transparent;
+      color: var(--ui-text);
+      border: 2px solid var(--ui-border);
+    }
+
+    body.style-notebook .welcome-btn.secondary { color: var(--ui-text); }
+
+    .welcome-btn:hover { filter: brightness(1.08); }
   </style>
 </head>
 <body class="style-anime">
+  <div id="welcome" class="visible" aria-modal="true" role="dialog">
+    <div class="welcome-inner">
+      <h1 class="welcome-title">Draw Your Game</h1>
+      <p class="welcome-tagline">Draw your world. Play your rules.</p>
+      <div class="style-cards">
+        <button type="button" class="style-card selected" data-welcome-style="anime">
+          <div class="style-card-preview anime-p"></div>
+          <span class="style-card-name">Anime</span>
+        </button>
+        <button type="button" class="style-card" data-welcome-style="notebook">
+          <div class="style-card-preview notebook-p"></div>
+          <span class="style-card-name">Notebook</span>
+        </button>
+        <button type="button" class="style-card" data-welcome-style="retro">
+          <div class="style-card-preview retro-p"></div>
+          <span class="style-card-name">Retro</span>
+        </button>
+      </div>
+      <div class="welcome-actions">
+        <button type="button" class="welcome-btn" id="welcome-start">Start Drawing</button>
+        <button type="button" class="welcome-btn secondary" id="welcome-example">Load Example</button>
+      </div>
+    </div>
+  </div>
   <nav id="toolbar" aria-label="Tools">
-    <button class="tool-btn active" data-tool="platform" title="Draw Platform">
+    <button class="tool-btn active" data-tool="platform" data-tooltip="Platform (P)">
       <svg viewBox="0 0 24 24"><path d="M4 20 L17 7 L20 4 L15 2 L12 5 L3 14 Z"/></svg>
       <span class="tool-label">Platform</span>
     </button>
-    <button class="tool-btn" data-tool="danger" title="Draw Danger">
+    <button class="tool-btn" data-tool="danger" data-tooltip="Danger (D)">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="6"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1" fill="currentColor" stroke="none"/><path d="M9 13 Q12 16 15 13"/><line x1="10" y1="16" x2="8" y2="21"/><line x1="14" y1="16" x2="16" y2="21"/></svg>
       <span class="tool-label">Danger</span>
     </button>
-    <button class="tool-btn" data-tool="bounce" title="Draw Bounce">
+    <button class="tool-btn" data-tool="bounce" data-tooltip="Bounce (B)">
       <svg viewBox="0 0 24 24"><polyline points="6,16 12,6 18,16"/><line x1="6" y1="20" x2="18" y2="20"/></svg>
       <span class="tool-label">Bounce</span>
     </button>
-    <button class="tool-btn" data-tool="eraser" title="Eraser">
+    <button class="tool-btn" data-tool="eraser" data-tooltip="Eraser (E)">
       <svg viewBox="0 0 24 24"><path d="M4 16 L14 6 L20 12 L10 22 H4 Z"/></svg>
       <span class="tool-label">Eraser</span>
     </button>
-    <button class="tool-btn" data-tool="goal" title="Place Goal">
+    <button class="tool-btn" data-tool="goal" data-tooltip="Place Goal">
       <svg viewBox="0 0 24 24"><line x1="12" y1="4" x2="12" y2="20"/><path d="M12 4 L20 10 L12 14 Z" fill="currentColor" stroke="none"/></svg>
       <span class="tool-label">Goal</span>
     </button>
-    <button class="tool-btn" id="btn-undo" title="Undo">
+    <button class="tool-btn" id="btn-undo" data-tooltip="Undo (Z)">
       <svg viewBox="0 0 24 24"><path d="M8 8 H4 L10 2 L16 8 H12 C16 8 18 12 18 16 C18 18 16 20 14 20"/></svg>
       <span class="tool-label">Undo</span>
     </button>
-    <button class="tool-btn" id="btn-clear" title="Clear All">
+    <button class="tool-btn" id="btn-clear" data-tooltip="Clear All">
       <svg viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M7 6 L8 20 H16 L17 6"/></svg>
       <span class="tool-label">Clear</span>
     </button>
     <div class="examples-wrap">
-      <button class="tool-btn" id="btn-examples" title="Load Example">
+      <button class="tool-btn" id="btn-examples" data-tooltip="Load Example">
         <svg viewBox="0 0 24 24"><path d="M4 6 H20 M4 12 H20 M4 18 H14"/></svg>
         <span class="tool-label">Examples</span>
       </button>
@@ -404,17 +663,17 @@
         <button type="button" data-example="bounce">Bounce Challenge</button>
       </div>
     </div>
-    <button class="tool-btn" id="btn-share" title="Share Level">
+    <button class="tool-btn" id="btn-share" data-tooltip="Share Level">
       <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.7" y1="10.7" x2="15.3" y2="6.3"/><line x1="8.7" y1="13.3" x2="15.3" y2="17.7"/></svg>
       <span class="tool-label">Share</span>
     </button>
-    <button class="tool-btn" id="btn-mute" title="Toggle Sound">
+    <button class="tool-btn" id="btn-mute" data-tooltip="Toggle Sound">
       <svg id="icon-sound-on" viewBox="0 0 24 24"><polygon points="4,9 9,9 14,4 14,20 9,15 4,15" fill="currentColor" stroke="none"/><path d="M16 8 C18 10 18 14 16 16"/><path d="M18 6 C21 9 21 15 18 18"/></svg>
       <svg id="icon-sound-off" viewBox="0 0 24 24" style="display:none"><polygon points="4,9 9,9 14,4 14,20 9,15 4,15" fill="currentColor" stroke="none"/><line x1="16" y1="8" x2="22" y2="16"/><line x1="22" y1="8" x2="16" y2="16"/></svg>
       <span class="tool-label">Sound</span>
     </button>
     <div class="tool-spacer"></div>
-    <button class="tool-btn" id="btn-style" title="Switch Style">
+    <button class="tool-btn" id="btn-style" data-tooltip="Switch Style">
       <svg viewBox="0 0 24 24"><circle cx="8" cy="10" r="4" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="3" fill="currentColor" stroke="none"/><circle cx="14" cy="16" r="3" fill="currentColor" stroke="none"/></svg>
       <span class="tool-label" id="style-label">Anime</span>
     </button>
@@ -427,6 +686,7 @@
 
   <div id="canvas-wrap">
     <canvas id="gameCanvas"></canvas>
+    <div id="perf-warning">Simplify your drawing for better performance.</div>
     <div id="timer" aria-live="polite">00:00</div>
     <div id="toast">Link copied!</div>
     <div id="flash"></div>
@@ -511,8 +771,12 @@
   const iconSoundOn = document.getElementById('icon-sound-on');
   const iconSoundOff = document.getElementById('icon-sound-off');
   const examplesMenu = document.getElementById('examples-menu');
+  const welcomeEl = document.getElementById('welcome');
+  const perfWarningEl = document.getElementById('perf-warning');
 
   const MAX_UNDO = 20;
+  const MAX_STROKES = 50;
+  const MAX_PHYSICS_BODIES_WARN = 200;
   const STYLE_TO_IDX = { anime: 0, notebook: 1, retro: 2 };
 
   let currentStyleKey = 'anime';
@@ -538,21 +802,50 @@
 
   let muted = false;
   let audioCtx = null;
+  let audioUnlocked = false;
   let timerStart = 0;
   let timerStoppedMs = 0;
   let timerRunning = false;
 
+  let charAnim = {
+    squashY: 1,
+    squashFrames: 0,
+    legPhase: 0,
+    retroFrame: 0,
+    wasOnGround: false
+  };
+
   const { Engine, World, Bodies, Body, Events, Query } = Matter;
 
+  function unlockAudio() {
+    if (audioUnlocked) return;
+    try {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      audioUnlocked = true;
+    } catch (e) { /* autoplay blocked */ }
+  }
+
   function getAudioCtx() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
+    if (!audioUnlocked || !audioCtx) return null;
+    try {
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    } catch (e) {
+      return null;
+    }
   }
 
   function playJumpSound() {
     if (muted) return;
     const ctx = getAudioCtx();
+    if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -569,6 +862,7 @@
   function playDeathSound() {
     if (muted) return;
     const ctx = getAudioCtx();
+    if (!ctx) return;
     const len = Math.floor(ctx.sampleRate * 0.3);
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -589,6 +883,7 @@
   function playWinSound() {
     if (muted) return;
     const ctx = getAudioCtx();
+    if (!ctx) return;
     const notes = [261.63, 329.63, 392, 523.25];
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -609,6 +904,7 @@
   function playBounceSound() {
     if (muted) return;
     const ctx = getAudioCtx();
+    if (!ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -679,12 +975,21 @@
     };
   }
 
+  function applyStyle(styleKey, skipRedraw) {
+    if (!STYLES[styleKey]) return;
+    currentStyleKey = styleKey;
+    const s = getStyle();
+    document.body.className = s.bodyClass;
+    styleLabel.textContent = s.name;
+    document.querySelectorAll('.style-card').forEach(card => {
+      card.classList.toggle('selected', card.dataset.welcomeStyle === styleKey);
+    });
+    if (!skipRedraw) redraw();
+  }
+
   function applyLevelData(data) {
     if (data.style !== undefined && data.style >= 0 && data.style < STYLE_ORDER.length) {
-      currentStyleKey = STYLE_ORDER[data.style];
-      const s = getStyle();
-      document.body.className = s.bodyClass;
-      styleLabel.textContent = s.name;
+      applyStyle(STYLE_ORDER[data.style], true);
     }
     strokes = (data.strokes || []).map(s => ({
       type: s.type,
@@ -698,6 +1003,7 @@
 
   function shareLevel() {
     if (mode !== 'edit') return;
+    unlockAudio();
     const json = JSON.stringify(serializeLevel());
     const encoded = LZString.compressToBase64(json);
     window.location.hash = encoded;
@@ -924,9 +1230,40 @@
     ctx.fill();
   }
 
+  function updateCharacterAnim() {
+    if (!character) return;
+    const vx = Math.abs(character.velocity.x);
+    const vy = character.velocity.y;
+
+    if (currentStyleKey === 'anime') {
+      if (onGround && !charAnim.wasOnGround && vy > 1.5) {
+        charAnim.squashY = 0.7;
+        charAnim.squashFrames = 10;
+      }
+      if (charAnim.squashFrames > 0) {
+        charAnim.squashFrames--;
+        charAnim.squashY += (1 - charAnim.squashY) * 0.35;
+        if (charAnim.squashFrames === 0) charAnim.squashY = 1;
+      }
+    }
+
+    if (currentStyleKey === 'notebook' && vx > 0.4 && onGround) {
+      charAnim.legPhase += 0.2;
+    }
+
+    if (currentStyleKey === 'retro') {
+      charAnim.retroFrame++;
+    }
+
+    charAnim.wasOnGround = onGround;
+  }
+
   function drawCharacter(x, y) {
     ctx.save();
     if (currentStyleKey === 'anime') {
+      ctx.translate(x, y);
+      ctx.scale(1, charAnim.squashY);
+      ctx.translate(-x, -y);
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#00f5ff';
       ctx.lineWidth = 2;
@@ -939,6 +1276,7 @@
       ctx.fillRect(x - 5, y + 8, 4, 6);
       ctx.fillRect(x + 1, y + 8, 4, 6);
     } else if (currentStyleKey === 'notebook') {
+      const legSwing = Math.sin(charAnim.legPhase) * 5;
       ctx.strokeStyle = '#1a1a1a';
       ctx.lineWidth = 2;
       ctx.lineCap = 'round';
@@ -957,11 +1295,14 @@
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(x, y + 8);
-      ctx.lineTo(x - 6, y + 18);
+      ctx.lineTo(x - 6 + legSwing, y + 18);
       ctx.moveTo(x, y + 8);
-      ctx.lineTo(x + 6, y + 18);
+      ctx.lineTo(x + 6 - legSwing, y + 18);
       ctx.stroke();
     } else {
+      if (Math.floor(charAnim.retroFrame / 4) % 2 === 1) {
+        ctx.globalAlpha = 0.35;
+      }
       ctx.fillStyle = '#00ff41';
       ctx.fillRect(x - 6, y - 16, 12, 8);
       ctx.fillRect(x - 6, y - 8, 12, 16);
@@ -1025,7 +1366,7 @@
   }
 
   function startDraw(pt) {
-    if (mode !== 'edit') return;
+    if (mode !== 'edit' || welcomeEl.classList.contains('visible')) return;
     if (currentTool === 'goal') {
       if (!goalPos || Math.hypot(pt.x - goalPos.x, pt.y - goalPos.y) > 2) {
         pushUndoState();
@@ -1051,7 +1392,7 @@
   }
 
   function continueDraw(pt) {
-    if (!isDrawing || mode !== 'edit') return;
+    if (!isDrawing || mode !== 'edit' || welcomeEl.classList.contains('visible')) return;
     if (currentTool === 'eraser') {
       eraseAt(pt);
       return;
@@ -1080,6 +1421,12 @@
       }
       if (currentStyleKey === 'anime' || currentStyleKey === 'notebook') {
         currentStroke.points = smoothStrokePoints(currentStroke.points, 2);
+      }
+      if (strokes.length >= MAX_STROKES) {
+        showToast('Maximum 50 strokes reached.');
+        currentStroke = null;
+        redraw();
+        return;
       }
       pushUndoState();
       strokes.push(currentStroke);
@@ -1148,6 +1495,18 @@
     World.add(world, character);
 
     if (!goalPos) goalPos = defaultGoalPosition();
+
+    if (physicsBodies.length > MAX_PHYSICS_BODIES_WARN) {
+      perfWarningEl.classList.add('visible');
+    } else {
+      perfWarningEl.classList.remove('visible');
+    }
+
+    charAnim.squashY = 1;
+    charAnim.squashFrames = 0;
+    charAnim.legPhase = 0;
+    charAnim.retroFrame = 0;
+    charAnim.wasOnGround = false;
 
     Events.on(engine, 'collisionStart', onCollisionStart);
     Events.on(engine, 'collisionActive', onCollisionActive);
@@ -1229,6 +1588,7 @@
       const now = performance.now();
       if (now - lastBounceSound > 120) {
         lastBounceSound = now;
+        unlockAudio();
         playBounceSound();
       }
     }
@@ -1283,6 +1643,7 @@
       });
       onGround = false;
       keys.up = false;
+      unlockAudio();
       playJumpSound();
     }
   }
@@ -1290,6 +1651,7 @@
   function gameLoop() {
     if (mode !== 'play' || !engine) return;
     updateGroundRaycast();
+    updateCharacterAnim();
     applyControls();
     Engine.update(engine, 1000 / 60);
     checkWin();
@@ -1303,6 +1665,7 @@
     died = true;
     stopTimer();
     timerEl.classList.remove('visible');
+    unlockAudio();
     playDeathSound();
     flashEl.classList.add('show');
     setTimeout(() => flashEl.classList.remove('show'), 400);
@@ -1317,6 +1680,7 @@
     won = true;
     const elapsed = stopTimer();
     timerEl.classList.remove('visible');
+    unlockAudio();
     playWinSound();
     overlayTitle.textContent = 'Level Complete!';
     overlayTime.textContent = 'Time: ' + formatTime(elapsed);
@@ -1361,6 +1725,7 @@
       mobileControls.classList.remove('visible');
       timerEl.classList.remove('visible');
       timerRunning = false;
+      perfWarningEl.classList.remove('visible');
       teardownPhysics();
       updateCanvasCursor();
       redraw();
@@ -1373,11 +1738,64 @@
 
   function cycleStyle() {
     const idx = STYLE_ORDER.indexOf(currentStyleKey);
-    currentStyleKey = STYLE_ORDER[(idx + 1) % STYLE_ORDER.length];
-    const s = getStyle();
-    document.body.className = s.bodyClass;
-    styleLabel.textContent = s.name;
+    applyStyle(STYLE_ORDER[(idx + 1) % STYLE_ORDER.length]);
+  }
+
+  function dismissWelcome() {
+    welcomeEl.classList.remove('visible');
+  }
+
+  function startFromWelcome(withExample) {
+    unlockAudio();
+    dismissWelcome();
+    if (withExample) {
+      const level = getExampleLevel('simple');
+      if (level) {
+        strokes = cloneStrokes(level.strokes);
+        goalPos = { x: level.goal.x, y: level.goal.y };
+      }
+    } else if (strokes.length === 0) {
+      initExampleStrokes();
+    }
+    undoStack = [];
     redraw();
+  }
+
+  function selectTool(tool) {
+    if (mode !== 'edit') return;
+    currentTool = tool;
+    document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
+      b.classList.toggle('active', b.dataset.tool === tool);
+    });
+    updateCanvasCursor();
+  }
+
+  function handleShortcut(e) {
+    if (welcomeEl.classList.contains('visible')) return false;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return false;
+
+    const key = e.key.toLowerCase();
+    if (mode === 'edit') {
+      if (key === 'p') { selectTool('platform'); e.preventDefault(); return true; }
+      if (key === 'd') { selectTool('danger'); e.preventDefault(); return true; }
+      if (key === 'b') { selectTool('bounce'); e.preventDefault(); return true; }
+      if (key === 'e') { selectTool('eraser'); e.preventDefault(); return true; }
+      if (key === 'z' && !e.ctrlKey && !e.metaKey) {
+        document.getElementById('btn-undo').click();
+        e.preventDefault();
+        return true;
+      }
+      if (e.key === ' ' && !e.repeat) {
+        setMode('play');
+        e.preventDefault();
+        return true;
+      }
+    } else if (mode === 'play' && e.key === ' ' && !e.repeat) {
+      setMode('edit');
+      e.preventDefault();
+      return true;
+    }
+    return false;
   }
 
   function getExampleLevel(name) {
@@ -1466,13 +1884,17 @@
 
   document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (mode !== 'edit') return;
-      currentTool = btn.dataset.tool;
-      document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      updateCanvasCursor();
+      unlockAudio();
+      selectTool(btn.dataset.tool);
     });
   });
+
+  document.querySelectorAll('.style-card[data-welcome-style]').forEach(card => {
+    card.addEventListener('click', () => applyStyle(card.dataset.welcomeStyle));
+  });
+
+  document.getElementById('welcome-start').addEventListener('click', () => startFromWelcome(false));
+  document.getElementById('welcome-example').addEventListener('click', () => startFromWelcome(true));
 
   document.getElementById('btn-undo').addEventListener('click', () => {
     if (mode !== 'edit') return;
@@ -1495,6 +1917,7 @@
   document.getElementById('btn-share').addEventListener('click', shareLevel);
 
   document.getElementById('btn-mute').addEventListener('click', () => {
+    unlockAudio();
     muted = !muted;
     iconSoundOn.style.display = muted ? 'none' : 'block';
     iconSoundOff.style.display = muted ? 'block' : 'none';
@@ -1514,9 +1937,13 @@
   document.addEventListener('click', () => examplesMenu.classList.remove('open'));
   examplesMenu.addEventListener('click', e => e.stopPropagation());
 
-  document.getElementById('btn-style').addEventListener('click', cycleStyle);
+  document.getElementById('btn-style').addEventListener('click', () => {
+    unlockAudio();
+    cycleStyle();
+  });
 
   document.getElementById('btn-play').addEventListener('click', () => {
+    unlockAudio();
     if (mode === 'edit') setMode('play');
     else setMode('edit');
   });
@@ -1536,6 +1963,7 @@
 
   canvas.addEventListener('mousedown', e => {
     if (mode !== 'edit') return;
+    unlockAudio();
     e.preventDefault();
     startDraw(getCanvasPoint(e));
   });
@@ -1548,6 +1976,7 @@
 
   canvas.addEventListener('touchstart', e => {
     if (mode !== 'edit') return;
+    unlockAudio();
     e.preventDefault();
     startDraw(getCanvasPoint(e));
   }, { passive: false });
@@ -1562,11 +1991,15 @@
   });
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
-    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
-      keys.up = true;
-      e.preventDefault();
+    unlockAudio();
+    const shortcutHandled = handleShortcut(e);
+    if (mode === 'play' && !shortcutHandled) {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        keys.up = true;
+        e.preventDefault();
+      }
     }
   });
 
@@ -1575,6 +2008,13 @@
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') keys.up = false;
   });
+
+  document.addEventListener('touchstart', unlockAudio, { passive: true });
+  document.addEventListener('click', unlockAudio);
+
+  document.addEventListener('touchmove', e => {
+    if (isDrawing && mode === 'edit') e.preventDefault();
+  }, { passive: false });
 
   document.querySelectorAll('.mob-btn[data-key]').forEach(btn => {
     const key = btn.dataset.key;
@@ -1603,8 +2043,12 @@
   });
 
   resizeCanvas();
-  if (!loadFromHash()) {
-    initExampleStrokes();
+  if (loadFromHash()) {
+    welcomeEl.classList.remove('visible');
+  } else {
+    welcomeEl.classList.add('visible');
+    strokes = [];
+    goalPos = null;
   }
   updateCanvasCursor();
   redraw();
